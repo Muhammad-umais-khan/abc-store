@@ -1,65 +1,102 @@
-import Image from "next/image";
+import Image from 'next/image';
+import  Link  from 'next/link';
+import { revalidatePath } from "next/cache";
+import { supabase } from "../utils/supabase";
 
-export default function Home() {
+export default async function Home() {
+  // This is the code you found earlier!
+  const { data: products, error } = await supabase
+    .from('products')
+    .select('*');
+
+  // If something goes wrong, log it so we can see
+  if (error) {
+    console.error("Error fetching products:", error);
+  }
+async function addProduct(formData) {
+    'use server';
+    
+    // Get the data out of the form
+    const name = formData.get('name');
+    const company = formData.get('company_name');
+    const price = formData.get('price');
+
+    // Send it to Supabase
+    const { error } = await supabase
+      .from('products')
+      .insert([
+        { 
+          Name: name, Company_name: company, Price: price
+        }
+      ]);
+
+  if (error) {
+      console.error('Error adding product:', error);
+    } else {
+      revalidatePath('/'); 
+    }
+  }
+  async function deleteProduct(formData) {
+    'use server';
+
+    // 1. Get the ID secretly
+    const id = formData.get('id');
+
+    // 2. Ask Supabase to delete the row with that ID
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id); // "eq" means "equals"
+
+    if (error) {
+      console.error('Error deleting product:', error);
+    } else {
+      // 3. Refresh the page to show it's gone
+      revalidatePath('/');
+    }
+  }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="p-10">
+      <h1 className="text-3xl font-bold mb-6">Our Products</h1>
+      <div>
+        <form action={addProduct}>
+          <input type="text" name="name" placeholder="Product Name"/>
+          <input type="text" name="company_name" placeholder="Company Name"/>
+          <input type="number" name="price" placeholder="Product Price"/>
+          <input type="submit" value="submit" className="border p-3 pw-5" />
+        </form>
+        
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {products?.map((product) => (
+          <div key={product.id} className="border p-4 rounded shadow">
+            <div className="relative w-full h-48 mb-4">
+              <Image 
+                src={`https://picsum.photos/400/300?random=${product.id}`}
+                alt={product.Name}
+                fill
+                className="object-cover rounded"
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              />
+            </div>
+            <h2 className="text-xl font-semibold">{product.Name}</h2>
+            <p className="text-gray-600">{product.Company_name}</p>
+            <p className="text-green-600 font-bold mt-2">${product.Price}</p>
+            <form action={deleteProduct} className="mt-4">
+              <input type="hidden" name="id" value={product.id} />
+              <button type="submit" className="bg-red-500 text-white px-4 py-2 mx-2 rounded">
+                Delete
+              </button>
+             <Link 
+                href={`/edit/${product.id}`} 
+                className="bg-blue-500 text-white px-4 py-2 rounded inline-block"
+              >
+                Edit
+              </Link>
+            </form>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
